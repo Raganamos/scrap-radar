@@ -62,6 +62,12 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 .me{width:16px;height:16px;border-radius:50%;background:var(--me);border:3px solid #fff;animation:p 2s infinite}
 .num{background:var(--go);color:#04130a;font:700 12px ui-monospace,monospace;border-radius:50%;width:22px;height:22px;display:flex;align-items:center;justify-content:center;border:2px solid #04130a}
 @keyframes p{0%{box-shadow:0 0 0 0 #38bdf8aa}100%{box-shadow:0 0 0 18px #38bdf800}}
+.scanbtn{position:absolute;left:10px;bottom:10px;z-index:500;background:#16a34a;color:#fff;border:0;border-radius:999px;padding:10px 16px;font-weight:700;font-size:14px;box-shadow:0 4px 14px #0008;display:flex;align-items:center;gap:6px}.scanbtn:disabled{opacity:.7}
+.sweepwrap{position:relative;border-radius:50%;pointer-events:none}.sweep{position:absolute;inset:0;border-radius:50%;background:conic-gradient(from 0deg,#4ade8000 0 285deg,#4ade8026 330deg,#4ade80aa 360deg);animation:srspin 2.4s linear infinite;border:1px solid #4ade8088}
+.sweepwrap i{position:absolute;inset:0;border-radius:50%;border:1px solid #4ade8055}.sweepwrap i:nth-child(2){inset:25%}.sweepwrap i:nth-child(3){inset:37.5%}.sweepwrap i:nth-child(4){inset:12.5%}
+.sweepwrap b{position:absolute;inset:0;border-radius:50%;border:2px solid #4ade80;animation:srping 1.6s ease-out infinite;opacity:0}
+.scanlbl{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:500;background:#0e1511e6;border:1px solid #4ade8066;color:#d1fae5;border-radius:999px;padding:6px 14px;font-size:13px;font-weight:600;white-space:nowrap;pointer-events:none}
+@keyframes srspin{to{transform:rotate(360deg)}}@keyframes srping{0%{transform:scale(.05);opacity:.9}100%{transform:scale(1);opacity:0}}
 @media (prefers-reduced-motion:reduce){.me{animation:none}}
 .modes{gap:6px;overflow-x:auto;flex-wrap:nowrap;scrollbar-width:none}.modes button{flex:0 0 auto;border-radius:18px;padding:7px 13px;min-height:38px;font-size:13.5px}
 .fbar{align-items:center}.fbar #fsum{flex:1 1 140px;font-size:12.5px;color:var(--mut);line-height:1.3}
@@ -78,7 +84,7 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 .leaflet-container{background:#0e1511}.leaflet-tile{filter:brightness(.72) contrast(1.1) saturate(.6)}
 </style></head><body>
 <header><h1>SCRAP RADAR</h1><div id="stat" style="flex:1">starting…</div><button class="hbtn" id="helpbtn" aria-label="How it works">?</button></header>
-<div id="map"><button class="mapsz" id="mapsz">▴ Smaller map</button><button class="mapbtn" id="recenter2" aria-label="Center on me" title="Center on me">◎</button></div>
+<div id="map"><button class="mapsz" id="mapsz">▴ Smaller map</button><button class="scanbtn" id="scannear">📡 Scan near me</button><button class="mapbtn" id="recenter2" aria-label="Center on me" title="Center on me">◎</button></div>
 <nav><button data-mode="radar" class="on">Radar</button><button data-mode="search">Search</button><button data-mode="watches">Watches</button><button data-mode="calls">Calls</button><button data-mode="haul">Haul</button><button id="setbtn" aria-label="Settings" style="flex:0 0 52px">⚙︎</button></nav>
 
 <div id="set">
@@ -458,6 +464,30 @@ function render(){
     if(voice&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(`${i.t}, ${i.dm.toFixed(1)} miles ${bearing(me.la,me.lo,i.la,i.lo)}`))});
   renderRun();renderEvents();
 }
+let scanning=false;
+function brgDeg(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return (Math.atan2(y,x)*180/Math.PI+360)%360}
+async function scanNear(){
+  if(scanning)return; if(!me){toast('Waiting for GPS. Tap the map to set your position by hand.');return}
+  if(mode!=='radar'){const t=document.querySelector('[data-tab="radar"]');t&&t.click()}
+  const btn=$('scannear'),r=Math.min(+$('rad').value||10,100),T=2400,still=window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches;
+  scanning=true;btn.disabled=true;btn.textContent='📡 Scanning…';follow=true;
+  if(link)try{send({c:'rescan'})}catch(e){}
+  if(still){await load(true);scanning=false;btn.disabled=false;btn.textContent='📡 Scan near me';toast(pins.getLayers().length+' finds within '+r+' mi');return}
+  map.fitBounds(L.latLng(me.la,me.lo).toBounds(2*r*1609.34*1.08),{animate:false});
+  const c=map.latLngToLayerPoint([me.la,me.lo]),n=map.latLngToLayerPoint([me.la+r/69.05,me.lo]),R=Math.max(40,Math.round(Math.abs(c.y-n.y)));
+  const ov=L.marker([me.la,me.lo],{interactive:false,zIndexOffset:-100,icon:L.divIcon({className:'',iconSize:[2*R,2*R],iconAnchor:[R,R],html:'<div class="sweepwrap" style="width:'+2*R+'px;height:'+2*R+'px"><div class="sweep"></div><i></i><i></i><i></i><i></i><b></b></div>'})}).addTo(map);
+  const lbl=document.createElement('div');lbl.className='scanlbl';lbl.textContent='Scanning '+r+' miles around you…';$('map').appendChild(lbl);
+  const t0=Date.now();pins.eachLayer(l=>l.setStyle({opacity:0,fillOpacity:0}));
+  await Promise.all([load(true),new Promise(z=>setTimeout(z,900))]);
+  const ls=pins.getLayers(),el=(Date.now()-t0)%T;let shown=0;
+  ls.forEach(l=>{const o={fo:l.options.fillOpacity,ra:l.options.radius},p=l.getLatLng();l.setStyle({opacity:0,fillOpacity:0});
+    let dly=brgDeg(me.la,me.lo,p.lat,p.lng)/360*T-el;if(dly<0)dly+=T;
+    setTimeout(()=>{l.setStyle({opacity:1,fillOpacity:Math.min(1,o.fo+.3)});l.setRadius(o.ra+9);shown++;lbl.textContent='Scanning… '+shown+' find'+(shown===1?'':'s');
+      setTimeout(()=>l.setRadius(o.ra+4),110);setTimeout(()=>{l.setRadius(o.ra);l.setStyle({fillOpacity:o.fo})},240)},dly)});
+  setTimeout(()=>{ov.remove();lbl.remove();scanning=false;btn.disabled=false;btn.textContent='📡 Scan near me';
+    toast(ls.length?ls.length+' find'+(ls.length===1?'':'s')+' within '+r+' mi'+(link?' · your PC is running a fresh scan too':''):'Nothing within '+r+' mi with these filters. Widen the range to see more.')},T+450);
+}
+$('scannear').onclick=scanNear;
 let hdg=null,lastFix=null;
 function trackHeading(la,lo,manual){if(manual){hdg=null;lastFix=null;return}const now=Date.now();
   if(lastFix){const mv=dist(lastFix.la,lastFix.lo,la,lo);if(mv>=0.06){const y=Math.sin(rad(lo-lastFix.lo))*Math.cos(rad(la)),x=Math.cos(rad(lastFix.la))*Math.sin(rad(la))-Math.sin(rad(lastFix.la))*Math.cos(rad(la))*Math.cos(rad(lo-lastFix.lo));
