@@ -74,6 +74,7 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 #acct h1{font-size:24px;margin:0 0 6px;letter-spacing:.5px}#acct h1 span{color:#D4A72C}#acct p{color:#9FB0CC;font-size:15px;line-height:1.45;margin:0 0 16px}
 #acct input{width:100%;height:52px;border-radius:12px;border:1px solid #ffffff2a;background:#071226;color:#EAF0FA;font-size:17px;padding:0 14px;text-align:center}
 #acct button.go{width:100%;height:52px;border-radius:12px;border:0;background:#D4A72C;color:#1a1404;font-weight:700;font-size:17px;margin-top:12px}
+#acct button.ggl{background:#fff;color:#1f1f1f;display:flex;align-items:center;justify-content:center;gap:10px;margin-top:0}#acct button.alt{background:#ffffff14;color:#EAF0FA;border:1px solid #ffffff2a}#acct .aor{font-size:13px;color:#9FB0CC;margin:16px 0 10px}#acct .askip{background:none;border:0;color:#9FB0CC;font-size:14px;text-decoration:underline;margin-top:16px;padding:8px}
 #acct .amsg{min-height:22px;font-size:14px;margin-top:12px;color:#9FB0CC}#acct .amsg.err{color:#FF5A4E}#acct .amsg.ok{color:#14B8A6}
 #acct .fine{font-size:12px;color:#9FB0CC;margin-top:16px;line-height:1.5}#acct a{color:#EAF0FA}
 @media (prefers-reduced-motion:reduce){.me{animation:none}}
@@ -93,8 +94,11 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 </style></head><body>
 <div id="acct"><div class="abox">
 <h1>SCRAP <span>RADAR</span></h1>
-<div id="a-in"><p>Sign in with your email to open your radar. It's included with your Net Hero package.</p>
-<form id="aform"><input id="aemail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required aria-label="Email address"><button class="go" type="submit">Email me a sign-in link</button></form></div>
+<div id="a-in"><p>Sign in to save your home area and get scans around you. It's included with your Net Hero package.</p>
+<button class="go ggl" id="agoogle" type="button"><svg viewBox="0 0 48 48" width="20" height="20" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.500-4.800 7.200l7.600 5.900c4.400-4.100 7-10.100 7-17.600z"/><path fill="#FBBC05" d="M10.500 28.700c-.5-1.500-.8-3.100-.8-4.700s.3-3.200.8-4.700l-7.900-6.100C1 16.500 0 20.100 0 24s1 7.500 2.600 10.800l7.900-6.100z"/><path fill="#34A853" d="M24 48c6.500 0 11.900-2.100 15.900-5.800l-7.600-5.900c-2.100 1.400-4.900 2.300-8.300 2.300-6.300 0-11.600-4.200-13.500-9.900l-7.900 6.100C6.500 42.600 14.600 48 24 48z"/></svg>Continue with Google</button>
+<div class="aor">or get a sign-in link by email</div>
+<form id="aform"><input id="aemail" type="email" inputmode="email" autocomplete="email" placeholder="you@example.com" required aria-label="Email address"><button class="go alt" type="submit">Email me a sign-in link</button></form>
+<button class="askip" id="askip" type="button">Not now, just look around</button></div>
 <div id="a-zip" style="display:none"><p>One more thing: what's your home ZIP code? Your radar starts there and we scan around it.</p>
 <form id="zform"><input id="azip" type="text" inputmode="numeric" pattern="[0-9]{5}" maxlength="5" placeholder="ZIP code" required aria-label="Home ZIP code"><button class="go" type="submit">Open my radar</button></form></div>
 <div class="amsg" id="amsg" role="status"></div>
@@ -106,7 +110,7 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 <nav><button data-mode="radar" class="on">Radar</button><button data-mode="search">Search</button><button data-mode="watches">Watches</button><button data-mode="calls">Calls</button><button data-mode="haul">Haul</button><button id="setbtn" aria-label="Settings" style="flex:0 0 52px">⚙︎</button></nav>
 
 <div id="set">
-  <div class="row" id="acctrow" style="display:none"><b style="font-size:13px">Account:</b><span id="acctwho" style="font-size:13px;color:var(--mut)"></span><button id="signout">Sign out</button></div>
+  <div class="row" id="acctrow"><b style="font-size:13px">Account:</b><span id="acctwho" style="font-size:13px;color:var(--mut)">not signed in</span><button id="signin">Sign in</button><button id="signout" style="display:none">Sign out</button></div>
   <div class="row"><b style="font-size:13px">PC link:</b><span id="linkstate" style="font-size:13px;color:var(--mut)"></span><button id="ping">Check PC</button><button id="unlink">Unlink</button></div>
   <div class="row" id="alertrow" style="display:none"><span style="font-size:13px;color:var(--mut)">Phone alerts: install the free <b>ntfy</b> app, then</span><a id="alertlink" class="chip" style="background:var(--go);color:#04130a;text-decoration:none;font-weight:600">Subscribe in ntfy</a><button id="copytopic" class="chip">Copy topic</button></div>
   <div class="row" id="retellrow"><span style="font-size:13px;color:var(--mut);flex:1 1 100%">Net Hero calling: paste the Retell API key (Retell dashboard → Settings → API Keys). It goes to your PC encrypted and is stored only there.</span><input id="rkey" type="password" autocomplete="off" placeholder="key_…" style="flex:1 1 160px"><button id="rsave">Connect</button><button id="rtest">Test call to me</button></div>
@@ -132,7 +136,7 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 <div class="bar fbar"><button id="advbtn" aria-expanded="false">Filters ▾</button><span id="fsum"></span><button id="autoplan" class="go">Plan my run</button></div>
 <div class="bar" id="adv">
   <select id="age" aria-label="Posted within"><option value="0.125">Last 3 hours</option><option value="0.25">Last 6 hours</option><option value="0.5">Last 12 hours</option><option value="1">Last 24 hours</option><option value="3">Last 3 days</option><option value="7" selected>Last 7 days</option><option value="any">Any age</option></select>
-  <select id="rad" aria-label="Range"><option value="2">2 mi</option><option value="5">5 mi</option><option value="10" selected>10 mi</option><option value="25">25 mi</option><option value="50">50 mi</option><option value="999">Any distance</option></select>
+  <select id="rad" aria-label="Range"><option value="2">2 mi</option><option value="5">5 mi</option><option value="10">10 mi</option><option value="25">25 mi</option><option value="50" selected>50 mi</option><option value="999">Any distance</option></select>
   <select id="min" aria-label="Minimum value"><option value="5">Top value only</option><option value="4" selected>Good and up</option><option value="3">Include materials</option><option value="1">Everything</option></select>
   <select id="price" aria-label="Price"><option value="0">Free only</option><option value="10">Free + under $10</option><option value="25">Free + under $25</option><option value="40" selected>Free + cheap (under $40)</option><option value="cheap">Cheap only (paid, under $40)</option><option value="any">Any price</option></select>
   <select id="kind" aria-label="Listing type"><option value="items" selected>Items only (no stores, no yard sales)</option><option value="yard">Items + yard &amp; estate sales</option><option value="yardonly">Yard &amp; estate sales only</option></select>
@@ -215,7 +219,7 @@ let items=[],me=null,meManual=false,voice=false,scanned=null,statusOk=true,follo
 let hidden=new Set(LS('sr_hidden')||[]),run=LS('sr_run')||[],seen=new Set(LS('sr_seen')||[]),announced=new Set(),home=LS('sr_home');
 let runItems=LS('sr_runitems')||{},search=LS('sr_search')||null,watchList=LS('sr_watches')||[],hits=LS('sr_hits')||[],calls=LS('sr_calls')||{},pc=LS('sr_pc')||null;
 const firstRun=!LS('sr_seen');
-let cfg=Object.assign({mpg:15,gas:3.1,wear:0.15,hr:0,rad:'10',min:'4',sort:'near',price:'40',kind:'items',age:'7',focus:'',preset:'best',yards:true,off:[],block:''},LS('sr_cfg')||{}),haul=LS('sr_haul')||[];
+let cfg=Object.assign({mpg:15,gas:3.1,wear:0.15,hr:0,rad:'50',min:'4',sort:'near',price:'40',kind:'items',age:'7',focus:'',preset:'best',yards:true,off:[],block:''},LS('sr_cfg')||{}),haul=LS('sr_haul')||[];if(!cfg.r50){if(+cfg.rad<50)cfg.rad='50';cfg.r50=1;LS('sr_cfg',cfg)}
 const trip=mi=>mi*1.3/cfg.mpg*cfg.gas, money=n=>'$'+Math.round(n).toLocaleString();
 function dist(a,b,c,d){const x=rad(d-b)*Math.cos(rad((a+c)/2)),y=rad(c-a);return Math.sqrt(x*x+y*y)*R}
 function bearing(a,b,c,d){const y=Math.sin(rad(d-b))*Math.cos(rad(c)),x=Math.cos(rad(a))*Math.sin(rad(c))-Math.sin(rad(a))*Math.cos(rad(c))*Math.cos(rad(d-b));return ['N','NE','E','SE','S','SW','W','NW'][Math.round(((Math.atan2(y,x)*180/Math.PI)+360)%360/45)%8]}
@@ -530,8 +534,8 @@ async function acctInit(){
   if(h.get('access_token')){sess={at:h.get('access_token'),rt:h.get('refresh_token'),exp:Date.now()+(+h.get('expires_in')||3600)*1000};history.replaceState(null,'',location.pathname);
     try{const u=await fetch(SB+'/auth/v1/user',{headers:sbh(sess.at)}).then(r=>r.ok?r.json():null);if(u){sess.id=u.id;sess.email=u.email;LS('sr_sess',sess)}else sess=null}catch(e){sess=null}}
   else if(h.get('error_description')){history.replaceState(null,'',location.pathname);acctShow('in');amsg('That link has expired or was already used. Enter your email for a new one.','err');return}
-  if(!sess||!sess.id){acctShow('in');return}
-  $('acctrow').style.display='flex';$('acctwho').textContent=sess.email||'';
+  if(!sess||!sess.id){if(!LS('sr_guest'))acctShow('in');return}
+  $('acctwho').textContent=sess.email||'';$('signin').style.display='none';$('signout').style.display='';
   if(sess.la!=null){acctShow(null);if(!me)setTimeout(()=>{if(!me)setMe(sess.la,sess.lo,true)},4000)}
   acctProfile();
 }
@@ -553,6 +557,9 @@ $('zform').onsubmit=async e=>{e.preventDefault();const z=$('azip').value.trim(),
     sess.zip=z;sess.la=g.la;sess.lo=g.lo;LS('sr_sess',sess);amsg('');acctShow(null);if(!me||meManual)setMe(g.la,g.lo,true);map.setView([g.la,g.lo],10)}
   catch(x){amsg(x.message==='not found'?'We could not find that ZIP code. Check it and try again.':'Could not save that. Try again in a moment.','err')}
   b.disabled=false};
+$('agoogle').onclick=()=>{amsg('Opening Google…');location.href=SB+'/auth/v1/authorize?provider=google&redirect_to='+encodeURIComponent(HERE)};
+$('askip').onclick=()=>{LS('sr_guest',1);acctShow(null)};
+$('signin').onclick=()=>{$('set').classList.remove('show');amsg('');acctShow('in')};
 $('signout').onclick=()=>{try{fetch(SB+'/auth/v1/logout',{method:'POST',headers:sbh(sess&&sess.at)})}catch(e){}sess=null;LS('sr_sess',null);location.reload()};
 function scanQueue(r){if(!sess||!sess.id||!me)return;sbRest('radar_scan_requests',{method:'POST',body:JSON.stringify({la:+me.la.toFixed(3),lo:+me.lo.toFixed(3),radius_mi:Math.round(r)})}).catch(()=>{})}
 acctInit();
@@ -682,7 +689,7 @@ $('ahead').onclick=()=>{cfg.ahead=!cfg.ahead;LS('sr_cfg',cfg);if(cfg.ahead&&!hdg
 $('list').addEventListener('change',e=>{const d=e.target.dataset;if(d.hpaid)haulSet(d.hpaid,'paid',e.target.value);else if(d.hsold)haulSet(d.hsold,'sold',e.target.value);else if(d.hhow)haulSet(d.hhow,'how',e.target.value);else if(d.tmi){const t=trips.find(x=>x.id===d.tmi);if(t){t.mi=+e.target.value||0;trSave();render()}}});
 $('modes').onclick=e=>{const b=e.target.closest('[data-preset]');if(b)applyPreset(b.dataset.preset)};
 $('advbtn').onclick=()=>{const o=$('adv').classList.toggle('show');$('advbtn').textContent=o?'Filters ▴':'Filters ▾';$('advbtn').setAttribute('aria-expanded',o)};
-$('freset').onclick=()=>{$('rad').value='10';$('src').value='';$('q').value='';applyPreset('best')};
+$('freset').onclick=()=>{$('rad').value='50';$('src').value='';$('q').value='';applyPreset('best')};
 $('yardson').onchange=()=>{cfg.yards=$('yardson').checked;LS('sr_cfg',cfg);showYards()};
 $('recenter2').onclick=()=>$('recenter').click();
 if(!LS('sr_tip'))$('tip').style.display='flex';$('tipx').onclick=()=>{$('tip').style.display='none';LS('sr_tip',1)};
