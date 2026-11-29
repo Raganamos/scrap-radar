@@ -173,7 +173,7 @@ function render(){
 function show(v){
   ['today','finds','leads','radar','assistant'].forEach(function(x){$('v-'+x).hidden=x!==v});
   document.querySelectorAll('nav button').forEach(function(b){b.setAttribute('aria-current',b.dataset.v===v?'true':'false')});
-  if(v==='radar'&&!$('v-radar').firstChild){$('v-radar').innerHTML='<iframe src="../../#home=27.9725,-82.3758,Tampa%20base" title="Scrap Radar" allow="geolocation"></iframe>'}
+  if(v==='radar'&&!$('v-radar').firstChild){$('v-radar').innerHTML='<iframe src="../../#home=27.9725,-82.3758,Tampa%20base&only=%5E%28%3F%21.%2A%28%28water%20%7Crefrigerator%20%7Cfridge%20%29filt%3Fer%7Cfilters%5Cb%7Cmotor%20oil%7Cinfinity%29%29.%2A%28%5Cba%2F%3Fc%5Cb%7C%5Cba%5C.c%5C.%7C%5Cbair%20%3Fcond%7Ccondens%7Chvac%7Cheat%20pump%7Cmini%20%3Fsplit%7Cwindow%20unit%7Crefrigerat%7Cfridge%7Cfreezer%7C%5Cbpumps%3F%5Cb%7C%5Cbmotors%3F%5Cb%7Ccompressor%29" title="Scrap Radar" allow="geolocation"></iframe>'}
 }
 function open(d){D=d;$('gate').hidden=true;$('app').hidden=false;render();show('today')}
 document.querySelectorAll('nav button').forEach(function(b){b.addEventListener('click',function(){show(b.dataset.v)})});
