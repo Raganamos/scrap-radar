@@ -48,8 +48,11 @@ def kind(title, dupes=0):
     if re.search(YARD, t): return "yard"
     return ""
 
+NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|pending:)\b|\$\s?[1-9]"
+
 def classify(title):
     t = title.lower()
+    if re.search(NOTFREE, t): return ("skip", 0)
     if re.search(SKIP, t) and not re.search(r"scrap|cages|metal", t): return ("skip", 0)
     for cat, sc, rx in RULES:
         if re.search(rx, t): return (cat, sc)
