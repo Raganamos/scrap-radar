@@ -215,7 +215,7 @@ const $=id=>document.getElementById(id), R=3958.8, rad=x=>x*Math.PI/180;
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
 const SRC={cl:'Craigslist',ou:'OfferUp',tn:'Trash Nothing',fb:'Facebook',nd:'Nextdoor'};
 const CATS=['scrap','electronics','appliance','vehicle','resale','materials','furniture','curb','other'];
-let items=[],me=null,meManual=false,voice=false,scanned=null,statusOk=true,follow=true,mode='radar';
+let meDef=false,items=[],me=null,meManual=false,voice=false,scanned=null,statusOk=true,follow=true,mode='radar';
 let hidden=new Set(LS('sr_hidden')||[]),run=LS('sr_run')||[],seen=new Set(LS('sr_seen')||[]),announced=new Set(),home=LS('sr_home');
 let runItems=LS('sr_runitems')||{},search=LS('sr_search')||null,watchList=LS('sr_watches')||[],hits=LS('sr_hits')||[],calls=LS('sr_calls')||{},pc=LS('sr_pc')||null;
 const firstRun=!LS('sr_seen');
@@ -453,7 +453,7 @@ function card(i){const old=Date.now()-when(i)>3*864e5,ft=fit(i);const isNew=mode
 
 /* ---------- main render ---------- */
 function render(){
-  const br=blockRe(),keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz';
+  const br=blockRe(),NF=/\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|pending:)\b|\$\s?[1-9]/i,keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz'&&!NF.test(i.t||'');
   let rows=[],pinColor=null;
   if(mode==='radar'){const r=+$('rad').value,min=+$('min').value,src=$('src').value,q=$('q').value.trim().toLowerCase(),pv=$('price').value,kv=$('kind').value;
     const av=$('age').value,fo=FOCUS[cfg.focus];
@@ -525,7 +525,7 @@ async function sbRefresh(){if(!sess||!sess.rt)return false;if(sess.exp-Date.now(
     const j=await r.json();sess.at=j.access_token;sess.rt=j.refresh_token;sess.exp=Date.now()+j.expires_in*1000;LS('sr_sess',sess);return true}catch(e){return !!sess}}
 async function sbRest(path,opt){if(!await sbRefresh())throw new Error('auth');const o=Object.assign({},opt||{});o.headers=Object.assign(sbh(sess.at),o.headers||{});return fetch(SB+'/rest/v1/'+path,o)}
 async function acctProfile(){try{const r=await sbRest('radar_users?select=home_zip,la,lo,radius_mi&id=eq.'+sess.id);if(!r.ok)return;const rows=await r.json();
-    if(rows.length&&rows[0].la!=null){sess.zip=rows[0].home_zip;sess.la=rows[0].la;sess.lo=rows[0].lo;LS('sr_sess',sess);acctShow(null);if(!me)setMe(sess.la,sess.lo,true);
+    if(rows.length&&rows[0].la!=null){sess.zip=rows[0].home_zip;sess.la=rows[0].la;sess.lo=rows[0].lo;LS('sr_sess',sess);acctShow(null);if(!me||meDef)setMe(sess.la,sess.lo,true);
       sbRest('radar_users?id=eq.'+sess.id,{method:'PATCH',body:JSON.stringify({last_seen:new Date().toISOString()})}).catch(()=>{})}
     else acctShow('zip')}catch(e){if(sess&&sess.la!=null)acctShow(null)}}
 async function acctInit(){
@@ -569,7 +569,7 @@ function trackHeading(la,lo,manual){if(manual){hdg=null;lastFix=null;return}cons
     hdg={deg:(Math.atan2(y,x)*180/Math.PI+360)%360,mph:mv/Math.max(1,(now-lastFix.t)/36e5),at:now};lastFix={la,lo,t:now}}}else lastFix={la,lo,t:now}}
 function aheadOk(i,r){if(!cfg.ahead||!hdg||Date.now()-hdg.at>6e5||!me)return true;const dx=(i.lo-me.lo)*69.17*Math.cos(rad(me.la)),dy=(i.la-me.la)*69,hx=Math.sin(rad(hdg.deg)),hy=Math.cos(rad(hdg.deg));
   const along=dx*hx+dy*hy,side=Math.abs(dx*hy-dy*hx);return along>-0.3&&along<=Math.max(r,3)&&side<=Math.max(1.5,along*0.2)}
-function setMe(la,lo,manual){trackHeading(la,lo,manual);if(!manual)trMove(la,lo);const first=!me;me={la,lo};meManual=manual;
+function setMe(la,lo,manual){trackHeading(la,lo,manual);if(!manual)trMove(la,lo);const first=!me||meDef;meDef=false;me={la,lo};meManual=manual;
   if(!meMark)meMark=L.marker([la,lo],{icon:L.divIcon({className:'',html:'<div class="me"></div>',iconSize:[16,16],iconAnchor:[8,8]}),zIndexOffset:1000}).addTo(map);else meMark.setLatLng([la,lo]);
   if(first)map.setView([la,lo],11);else if(follow&&!manual)map.panTo([la,lo]);render();renderLinks()}
 async function load(fresh){try{
@@ -696,6 +696,7 @@ if(!LS('sr_tip'))$('tip').style.display='flex';$('tipx').onclick=()=>{$('tip').s
 if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
 {const c0=LS('sr_cfg');if(!c0||c0.preset===undefined)applyPreset('best')}
 if(rt){prepRoute();drawRoute()}
+if(!me){const d=home||(sess&&sess.la!=null?sess:null)||{la:27.9725,lo:-82.3758};setMe(d.la,d.lo,true);meDef=true}
 loadYards();renderLinks();setupLink();load();loadEvents();setInterval(loadEvents,3600e3);setInterval(()=>load(false),180000);setInterval(()=>{if(link)send(me&&!meManual?{c:'ping',la:+me.la.toFixed(3),lo:+me.lo.toFixed(3)}:{c:'ping'})},300000);
 window.addEventListener('pagehide',()=>{items.forEach(i=>seen.add(i.id));LS('sr_seen',[...seen])});
 </script></body></html>
