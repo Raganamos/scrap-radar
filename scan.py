@@ -48,7 +48,7 @@ def kind(title, dupes=0):
     if re.search(YARD, t): return "yard"
     return ""
 
-NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|pending:)\b|\$\s?[1-9]"
+NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|pending:)\b|\$\s?[1-9]"
 
 def classify(title):
     t = title.lower()
@@ -317,7 +317,14 @@ def add_values(items, seed):
         if not e: e = rule_estimate(it["t"])
         if not e: continue
         if e.get("by") == "ai": cache[it["id"]] = e
-        sc = round(e["w"] * PRICES.get(e["m"], 0))
+        # mixed items are not solid metal: a heavy "copper" item (AC unit, motor, appliance) is mostly steel
+        _w, _m = e["w"] or 0, e["m"]
+        if _m == "copper" and _w > 25:
+            sc = round(_w * (0.12 * PRICES.get("copper", 0) + 0.88 * PRICES.get("steel", 0)))
+        elif _m == "aluminum" and _w > 60:
+            sc = round(_w * (0.30 * PRICES.get("aluminum", 0) + 0.70 * PRICES.get("steel", 0)))
+        else:
+            sc = round(_w * PRICES.get(_m, 0))
         f = CAL.get(it.get("c") or "other", CAL.get("*", 1))
         v = {"rl": round(e["rl"] * f), "rh": round(e["rh"] * f), "sc": sc, "cf": e["cf"], "why": e["why"], "by": e["by"]}
         if f != 1: v["cal"] = f   # adjusted by your own sale prices
