@@ -453,7 +453,7 @@ function card(i){const old=Date.now()-when(i)>3*864e5,ft=fit(i);const isNew=mode
 
 /* ---------- main render ---------- */
 function render(){
-  const br=blockRe(),NF=/\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|pending:)\b|\$\s?[1-9]/i,keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz'&&!NF.test(i.t||'');
+  const br=blockRe(),NF=/\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|estimados?|presupuesto|haciendo|pending:)\b|\$\s?[1-9]/i,keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz'&&!NF.test(i.t||'');
   let rows=[],pinColor=null;
   if(mode==='radar'){const r=+$('rad').value,min=+$('min').value,src=$('src').value,q=$('q').value.trim().toLowerCase(),pv=$('price').value,kv=$('kind').value;
     const av=$('age').value,fo=FOCUS[cfg.focus];
