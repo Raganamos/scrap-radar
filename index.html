@@ -217,6 +217,7 @@ const SRC={cl:'Craigslist',ou:'OfferUp',tn:'Trash Nothing',fb:'Facebook',nd:'Nex
 const CATS=['scrap','electronics','appliance','vehicle','resale','materials','furniture','curb','other'];
 let meDef=false,items=[],me=null,meManual=false,voice=false,scanned=null,statusOk=true,follow=true,mode='radar';
 let hidden=new Set(LS('sr_hidden')||[]),run=LS('sr_run')||[],seen=new Set(LS('sr_seen')||[]),announced=new Set(),home=LS('sr_home');
+let ONLYRE=null;{const m=location.hash.match(/only=([^&]*)/);if(m){try{ONLYRE=new RegExp(decodeURIComponent(m[1]),'i');setTimeout(()=>{try{toast('Showing only AC units, fridges, freezers, pumps and motors. Tap Reset filters to see everything.')}catch(e){}},2500)}catch(e){ONLYRE=null}}}
 let runItems=LS('sr_runitems')||{},search=LS('sr_search')||null,watchList=LS('sr_watches')||[],hits=LS('sr_hits')||[],calls=LS('sr_calls')||{},pc=LS('sr_pc')||null;
 const firstRun=!LS('sr_seen');
 let cfg=Object.assign({mpg:15,gas:3.1,wear:0.15,hr:0,rad:'50',min:'4',sort:'near',price:'40',kind:'items',age:'7',focus:'',preset:'best',yards:true,off:[],block:''},LS('sr_cfg')||{}),haul=LS('sr_haul')||[];if(!cfg.r50){if(+cfg.rad<50)cfg.rad='50';cfg.r50=1;LS('sr_cfg',cfg)}
@@ -453,7 +454,7 @@ function card(i){const old=Date.now()-when(i)>3*864e5,ft=fit(i);const isNew=mode
 
 /* ---------- main render ---------- */
 function render(){
-  const br=blockRe(),NF=/\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|estimados?|presupuesto|haciendo|pending:)\b|\$\s?[1-9]/i,keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz'&&!NF.test(i.t||'');
+  const br=blockRe(),NF=/\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|estimados?|presupuesto|haciendo|diagnostic|re-?pair|new central|pending:)\b|\$\s?[1-9]/i,keep=i=>!hidden.has(i.id)&&!cfg.off.includes(i.c||'other')&&!(br&&br.test(i.t))&&kindOf(i)!=='biz'&&!NF.test(i.t||'')&&(!ONLYRE||run.includes(i.id)||ONLYRE.test(i.t||''));
   let rows=[],pinColor=null;
   if(mode==='radar'){const r=+$('rad').value,min=+$('min').value,src=$('src').value,q=$('q').value.trim().toLowerCase(),pv=$('price').value,kv=$('kind').value;
     const av=$('age').value,fo=FOCUS[cfg.focus];
@@ -689,7 +690,7 @@ $('ahead').onclick=()=>{cfg.ahead=!cfg.ahead;LS('sr_cfg',cfg);if(cfg.ahead&&!hdg
 $('list').addEventListener('change',e=>{const d=e.target.dataset;if(d.hpaid)haulSet(d.hpaid,'paid',e.target.value);else if(d.hsold)haulSet(d.hsold,'sold',e.target.value);else if(d.hhow)haulSet(d.hhow,'how',e.target.value);else if(d.tmi){const t=trips.find(x=>x.id===d.tmi);if(t){t.mi=+e.target.value||0;trSave();render()}}});
 $('modes').onclick=e=>{const b=e.target.closest('[data-preset]');if(b)applyPreset(b.dataset.preset)};
 $('advbtn').onclick=()=>{const o=$('adv').classList.toggle('show');$('advbtn').textContent=o?'Filters ▴':'Filters ▾';$('advbtn').setAttribute('aria-expanded',o)};
-$('freset').onclick=()=>{$('rad').value='50';$('src').value='';$('q').value='';applyPreset('best')};
+$('freset').onclick=()=>{ONLYRE=null;$('rad').value='50';$('src').value='';$('q').value='';applyPreset('best')};
 $('yardson').onchange=()=>{cfg.yards=$('yardson').checked;LS('sr_cfg',cfg);showYards()};
 $('recenter2').onclick=()=>$('recenter').click();
 if(!LS('sr_tip'))$('tip').style.display='flex';$('tipx').onclick=()=>{$('tip').style.display='none';LS('sr_tip',1)};
