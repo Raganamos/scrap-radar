@@ -189,5 +189,12 @@
  "cheap_queries_ou": [],
  "alert_radius_mi": 20,
  "free_only": true,
- "radius_from_base_mi": 50
+ "radius_from_base_mi": 50,
+ "facebook_pages": [
+  "https://www.facebook.com/marketplace/category/free",
+  "https://www.facebook.com/marketplace/tampa/free/?sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/lakeland/free/?sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/sarasota/free/?sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/pensacola/free/?sortBy=creation_time_descend"
+ ]
 }
