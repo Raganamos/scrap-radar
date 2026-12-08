@@ -213,7 +213,7 @@ button{cursor:pointer}button.on,button.go{background:var(--go);color:#04130a;bor
 <script>
 const $=id=>document.getElementById(id), R=3958.8, rad=x=>x*Math.PI/180;
 const LS=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k)||'null');localStorage.setItem(k,JSON.stringify(v))}catch(e){return null}};
-const SRC={cl:'Craigslist',ou:'OfferUp',tn:'Trash Nothing',fb:'Facebook',nd:'Nextdoor',fc:'Freecycle'};
+const SRC={cl:'Craigslist',ou:'OfferUp',tn:'Trash Nothing',fb:'Facebook',nd:'Nextdoor',fc:'Freecycle',au:'Auctions'};
 const CATS=['scrap','electronics','appliance','vehicle','resale','materials','furniture','curb','other'];
 let meDef=false,items=[],me=null,meManual=false,voice=false,scanned=null,statusOk=true,follow=true,mode='radar';
 let hidden=new Set(LS('sr_hidden')||[]),run=LS('sr_run')||[],seen=new Set(LS('sr_seen')||[]),announced=new Set(),home=LS('sr_home');
@@ -601,7 +601,7 @@ function renderSys(){const b=sys.by_source||{},si=sys.signed_in||{},src=sys.sour
   const f=(n,k)=>`${n} <b style="color:var(--tx)">${b[k]!=null?b[k]:'?'}</b>`;
   const signed=v=>v==null?'not set up yet (sign in once on the PC)':typeof v==='number'?v+' found last pass':esc(v);
   $('sysbox').innerHTML=`<b style="color:var(--tx)">Automatic scanning</b> · every 30 min on your PC · last ${sys.at?age(sys.at):'?'}${sys.ok===false?' · <span class="neg">last scan failed</span>':''}<br>
-   Tracked now: ${f('Craigslist','cl')} · ${f('OfferUp','ou')} · ${f('Trash Nothing','tn')} · ${f('Facebook','fb')} · ${f('Nextdoor','nd')} · ${f('Freecycle','fc')}<br>
+   Tracked now: ${f('Craigslist','cl')} · ${f('OfferUp','ou')} · ${f('Trash Nothing','tn')} · ${f('Facebook','fb')} · ${f('Nextdoor','nd')} · ${f('Freecycle','fc')} · ${f('Auctions','au')}<br>
    Facebook: ${signed(si.facebook)} · Nextdoor: ${signed(si.nextdoor)}<br>
    Value estimates: local AI on your PC, ${sys.estimated_this_run!=null?sys.estimated_this_run:'?'} new last scan${sys.ai_note?' ('+esc(sys.ai_note)+')':''}${sys.ai_backlog?` · ${sys.ai_backlog} still on rule-of-thumb, catching up when the GPU is free`:''}${Object.values(src).some(v=>typeof v==='string')?'<br><span class="neg">Source errors: '+esc(Object.entries(src).filter(([k,v])=>typeof v==='string').map(([k,v])=>k+' '+v).join('; '))+'</span>':''}`}
 /* ---------- search links ---------- */
