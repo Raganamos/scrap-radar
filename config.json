@@ -106,7 +106,10 @@
   "curb",
   "scrap",
   "free appliance",
-  "free metal"
+  "free metal",
+  "washer dryer",
+  "air conditioner",
+  "moving"
  ],
  "home_area": "lakeland",
  "browser_every_min": 180,
@@ -184,9 +187,28 @@
   }
  ],
  "fight_the_blight_url": "https://hcfl.gov/residents/property-owners-and-renters/code-violations/fight-the-blight",
- "cheap_max": 40,
- "cheap_queries": [],
- "cheap_queries_ou": [],
+ "cheap_max": 150,
+ "cheap_queries": [
+  "riding mower",
+  "generator",
+  "pressure washer",
+  "trailer",
+  "golf cart",
+  "air conditioner",
+  "welder",
+  "compressor",
+  "tools",
+  "scrap",
+  "refrigerator",
+  "moving must go"
+ ],
+ "cheap_queries_ou": [
+  "tools",
+  "mower",
+  "generator",
+  "appliance",
+  "trailer"
+ ],
  "alert_radius_mi": 20,
  "free_only": true,
  "radius_from_base_mi": 50,
@@ -195,6 +217,12 @@
   "https://www.facebook.com/marketplace/tampa/free/?sortBy=creation_time_descend",
   "https://www.facebook.com/marketplace/lakeland/free/?sortBy=creation_time_descend",
   "https://www.facebook.com/marketplace/sarasota/free/?sortBy=creation_time_descend",
-  "https://www.facebook.com/marketplace/pensacola/free/?sortBy=creation_time_descend"
- ]
+  "https://www.facebook.com/marketplace/pensacola/free/?sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/search?query=scrap%20metal&minPrice=0&maxPrice=0&daysSinceListed=7&sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/search?query=appliance&minPrice=0&maxPrice=0&daysSinceListed=7&sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/search?query=air%20conditioner&minPrice=0&maxPrice=0&daysSinceListed=7&sortBy=creation_time_descend",
+  "https://www.facebook.com/marketplace/search?query=washer%20dryer&minPrice=0&maxPrice=0&daysSinceListed=7&sortBy=creation_time_descend"
+ ],
+ "deal_min_multiple": 2.5,
+ "deal_min_profit": 40
 }
