@@ -258,5 +258,29 @@
   "sarasota-freecycle/browse",
   "free/sarasota-county-florida-united-states-4168291/browse",
   "pensacola-freecycle/browse"
+ ],
+ "auction_max": 150,
+ "auction_ps_queries": [
+  "tools",
+  "mower",
+  "generator",
+  "trailer",
+  "welder",
+  "compressor",
+  "truck",
+  "pressure washer",
+  "ladder",
+  "air conditioner",
+  "metal",
+  "cabinet"
+ ],
+ "auction_gw_sellers": {
+  "66": "Tampa"
+ },
+ "facebook_priced_queries": [
+  "riding mower",
+  "generator",
+  "trailer",
+  "tools"
  ]
 }
