@@ -50,9 +50,12 @@ def kind(title, dupes=0):
 
 NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? )?offers?|taking offers|offers?|trades?|for sale|ask for price|preguntar precio|not free|selling|we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|pick ?-?up service|haul(ing)? service|junk (removal|haul\w*)|services|service (comercial|needed|available)|tattoos?|brand new|estimados?|presupuesto|haciendo|diagnostic|re-?pair|new central|pending:)\b|\$\s?[1-9]"
 
+NOTFREE2 = r"\$\s?0\b|\d\s?\$|\$\$|\bfor sell\b|\bvendo\b|\ben (v|b)enta\b|se vende|\bventa\b|\boferta\b|want to buy|\bwtb\b|\biso\b|in search of|looking for (?!(a )?(new|good|forever|loving) home)|can anyone help|will pick up|some price|\bscam\b|wireless event|iphone event|cricket wireless|metro ?pcs|boost mobile"
+SALE_EVENT = r"(yard|garage|moving|estate|community|rummage|tag) sale|blow.?out|clear-?out sale|quick sale"
 def classify(title):
     t = title.lower()
-    if re.search(NOTFREE, t): return ("skip", 0)
+    if re.search(NOTFREE, t) or re.search(NOTFREE2, t): return ("skip", 0)
+    if re.search(SALE_EVENT, t) and not re.search(r"\bfree\b|left ?over|curb|gratis", t): return ("skip", 0)
     if re.search(SKIP, t) and not re.search(r"scrap|cages|metal", t): return ("skip", 0)
     for cat, sc, rx in RULES:
         if re.search(rx, t): return (cat, sc)
@@ -156,11 +159,17 @@ def src_offerup(seen, rows):
             except ValueError: free = False
             lid = "ou-" + str(x.get("listingId", ""))
             if not x.get("listingId") or not free or lid in seen: continue
+            if x.get("vehicleMiles") or x.get("isFirmPrice"): continue   # a vehicle or a firm price at $0 is a for-sale ad
             seen.add(lid)
             IMG[lid] = ((x.get("image") or {}).get("url") or "")
+            OU_SEEN[lid] = ["https://offerup.com/item/detail/" + x["listingId"], (x.get("title") or "").strip()[:110]]
             rows.append(("https://offerup.com/item/detail/" + x["listingId"], (x.get("title") or "").strip(), x.get("locationName") or "", lid, "ou"))
         time.sleep(2)
+    try:
+        if OU_SEEN: json.dump(OU_SEEN, open("ou_seen.json", "w"))
+    except Exception: pass
 
+OU_SEEN = {}
 def src_trashnothing(seen, rows):
     for a in CFG.get("trashnothing", []):
         pg = get(f"https://trashnothing.com/beta/browse?latitude={a['lat']}&longitude={a['lon']}&radius={a['radius_m']}&types=offer")
@@ -356,10 +365,13 @@ def main():
     norm = lambda t: re.sub(r"[^a-z]+", " ", t.lower()).strip()[:40]
     flood = {}
     for r in rows: flood[norm(r[1])] = flood.get(norm(r[1]), 0) + 1
-    dropped = {"biz": 0}
+    dropped = {"biz": 0, "notfree": 0}
+    try: nfchk = json.load(open("ou_check.json")) if os.path.exists("ou_check.json") else {}
+    except Exception: nfchk = {}
     for url, title, hood, lid, src in rows:
         cat, score = classify(title)
         if cat == "skip": continue
+        if (nfchk.get(lid) or {}).get("nf"): dropped["notfree"] += 1; continue   # description says it is for sale, trade or gone
         k = kind(title, flood.get(norm(title), 0))
         if k == "biz": dropped["biz"] += 1; continue
         it = {"id": lid, "t": title[:110], "h": hood[:60], "u": url, "c": cat, "s": score, "src": src, "first": old.get(lid, {}).get("first", NOW)}
@@ -402,6 +414,8 @@ def main():
     try: status["signed_in"] = json.load(open("browser_rows.json", encoding="utf-8")).get("status", {})
     except Exception: pass
     status["dropped_ads"] = dropped["biz"]
+    status["dropped_not_free"] = dropped["notfree"]
+    status["desc_checked"] = sum(1 for i in items if i.get("src") == "ou" and i["id"] in nfchk)
     status["by_price"] = {"free": sum(1 for i in items if not i.get("p")), "cheap": sum(1 for i in items if i.get("p"))}
     status["by_source"] = {k: sum(1 for i in items if i.get("src") == k) for k in ("cl", "ou", "tn", "fb", "nd")}
     json.dump({"scanned": NOW, "count": len(items), "prices": PRICES, "items": items}, open("listings.json", "w"), separators=(",", ":"))
