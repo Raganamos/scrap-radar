@@ -53,10 +53,11 @@ NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? 
 NOTFREE2 = r"\$\s?0\b|\d\s?\$|\$\$|\bfor sell\b|\bvendo\b|\ben (v|b)enta\b|se vende|\bventa\b|\boferta\b|want to buy|\bwtb\b|\biso\b|in search of|looking for (?!(a )?(new|good|forever|loving) home)|can anyone help|will pick up|some price|\bscam\b|wireless event|iphone event|cricket wireless|metro ?pcs|boost mobile"
 SALE_EVENT = r"(yard|garage|moving|estate|community|rummage|tag) sale|blow.?out|clear-?out sale|quick sale"
 NOTDEAL = r"we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|\bservices?\b|tattoos?|estimados?|presupuesto|diagnostic|re-?pair|want to buy|\bwtb\b|\biso\b|in search of|looking for|for rent|rental|\blease\b|layaway|wholesale|\bdealer\b|in stock|brand new|down payment|per month|\bdeposit\b|\beach\b|\bper\b|starting at|and up\b"
+PARTS = (r"\b(hitch|ball mount|coupler|jacks?|winch|tires?|wheels?|rims?|hub ?caps?|fenders?|lights?|locks?|straps?|tie[- ]?downs?|chargers?|covers?|bags?|axles?|springs?|bearings?|connectors?|adapt[eo]rs?|wiring|harness(es)?|mounts?|racks?|carriers?|ramps?|shades?|blinds?|decor|chocks?|sleeves?|receivers?|guides?|rollers?|brackets?|kits?|cake pans?|toys?|models?|1/43|storage|for parts|parts|manuals?|cords?|batter(y|ies)|windshield|enclosures?|baskets?)\b")
 def classify(title, price=0):
     t = title.lower()
     if price:   # a priced listing may say "obo" or "for sale"; drop only dealer, service, rental and per-piece ads
-        if re.search(NOTDEAL, t): return ("skip", 0)
+        if price < 10 or re.search(NOTDEAL, t) or re.search(PARTS, t): return ("skip", 0)   # under $10 = placeholder price; parts/accessories are not the item
     elif re.search(NOTFREE, t) or re.search(NOTFREE2, t): return ("skip", 0)
     if re.search(SALE_EVENT, t) and not re.search(r"\bfree\b|left ?over|curb|gratis", t): return ("skip", 0)
     if re.search(SKIP, t) and not re.search(r"scrap|cages|metal", t): return ("skip", 0)
@@ -557,7 +558,14 @@ def main():
     status["estimated_this_run"] = add_values(items, seed)
     # a priced listing stays only when the cautious value (scrap, or as-is resale) clearly beats the asking price
     mult, minp, n0 = CFG.get("deal_min_multiple", 2.5), CFG.get("deal_min_profit", 40), len(items)
-    items = [i for i in items if not i.get("p") or (i.get("v") and i["v"]["best"] >= mult * i["p"] and i["v"]["best"] - i["p"] >= minp)]
+    def _deal(i):
+        if not i.get("p"): return True
+        v = i.get("v")
+        if not v or i["p"] < 10: return False
+        r = v["best"] / i["p"]
+        if v.get("by") == "rule": return mult <= r <= 8     # a rule value 20x the price means the title is a part, not the item
+        return r >= mult and v["best"] - i["p"] >= minp
+    items = [i for i in items if _deal(i)]
     status["dropped_weak_deals"] = n0 - len(items)
     if AI_NOTE: status["ai_note"] = AI_NOTE["note"]
     status["ai_backlog"] = sum(1 for i in items if i["s"] >= 3 and (i.get("v") or {}).get("by") != "ai")
