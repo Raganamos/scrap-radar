@@ -203,6 +203,18 @@ def src_trashnothing(seen, rows):
             loc = re.search(r"\(([^()]*)\)\s*$", full)
             rows.append(("https://trashnothing.com" + m.group(1), re.sub(r"\s*\([^()]*\)\s*$", "", full), loc.group(1) if loc else "", lid, "tn"))
         time.sleep(2)
+    # public group / county browse pages: same post markup; keep only offers ("Free:"), never requests; ids dedupe against the rows above
+    for pth in CFG.get("trashnothing_pages", []):
+        try: pg = get("https://trashnothing.com/" + pth.strip("/"))
+        except Exception: continue
+        for m in re.finditer(r'<a href="(/post/(\d+)/[^"]*)"[^>]*class="[^"]*post-list-item offer[^"]*">.*?<span class="post-title">(.*?)</span>\s*<!', pg, re.S):
+            lid = "tn-" + m.group(2)
+            if lid in seen: continue
+            seen.add(lid)
+            full = re.sub(r"\s+", " ", html.unescape(re.sub(r"<span.*?</span>", "", m.group(3), flags=re.S))).strip()
+            loc = re.search(r"\(([^()]*)\)\s*$", full)
+            rows.append(("https://trashnothing.com" + m.group(1), re.sub(r"\s*\([^()]*\)\s*$", "", full), loc.group(1) if loc else "", lid, "tn"))
+        time.sleep(2)
 
 def posted_from_text(h):
     """Nextdoor/Facebook show age as '20 hr ago', '3 days ago', 'Nov 18' - turn it into a posted time."""
