@@ -224,5 +224,26 @@
   "https://www.facebook.com/marketplace/search?query=washer%20dryer&minPrice=0&maxPrice=0&daysSinceListed=7&sortBy=creation_time_descend"
  ],
  "deal_min_multiple": 2.5,
- "deal_min_profit": 40
+ "deal_min_profit": 40,
+ "freecycle_towns": [
+  "TampaFL",
+  "StPetersburgFL",
+  "ClearwaterFL",
+  "LargoFL",
+  "DunedinFL",
+  "NewPortRicheyFL",
+  "SpringHillFL",
+  "RiverviewFL",
+  "RuskinFL",
+  "LakelandFL",
+  "WinterHavenFL",
+  "DadeCityFL",
+  "SarasotaFL",
+  "BradentonFL",
+  "VeniceFL",
+  "NorthPortFL",
+  "PensacolaFL",
+  "NavarreFL",
+  "FortWaltonBeachFL"
+ ]
 }
