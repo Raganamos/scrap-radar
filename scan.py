@@ -173,6 +173,25 @@ def src_offerup(seen, rows):
     except Exception: pass
 
 OU_SEEN = {}
+FC_NOT = r"\bo\.?b\.?o\b|best offer|make (me |us )?(an? )?offer|\btrad(e|es|ing)\b|\bselling\b|for sale|\basking\b|venmo|zelle|cash ?app|\$\s?[1-9]|junk removal|haul(ing)? service|\bwe (buy|sell|haul|remove)\b"
+def src_freecycle(seen, rows):
+    """Freecycle town pages are public: each carries its recent posts, with descriptions, as data in the page."""
+    cutoff = time.strftime("%Y-%m-%d", time.gmtime(time.time() - CFG.get("freecycle_days", 21) * 86400))
+    for town in CFG.get("freecycle_towns", []):
+        try: b = html.unescape(get("https://www.freecycle.org/town/" + town))
+        except Exception: continue
+        name = re.sub(r"(?<=[a-z])(?=[A-Z])", " ", re.sub(r"FL$", "", town))
+        for m in re.finditer(r'\{"id":(\d+),"userId":\d+,"subject":"((?:[^"\\]|\\.)*)","location":"((?:[^"\\]|\\.)*)","description":"((?:[^"\\]|\\.)*)","isApproved":1.{0,80}?"date":"([\d-]+)".{0,60}?"const":"FC_POST_(\w+)"', b, re.S):
+            pid, subj, loc, desc, date, typ = m.groups()
+            lid = "fc-" + pid
+            if typ != "OFFER" or lid in seen or date < cutoff: continue
+            try: subj, loc, desc = (json.loads('"' + x + '"') for x in (subj, loc, desc))
+            except Exception: pass
+            if re.search(FC_NOT, re.sub(r"<[^>]+>|&nbsp;", " ", desc), re.I): continue
+            seen.add(lid); loc = loc.strip()
+            rows.append(("https://www.freecycle.org/posts/" + pid, subj.strip(), loc + ", " + name if loc and name.lower() not in loc.lower() else (loc or name), lid, "fc"))
+        time.sleep(2)
+
 def src_trashnothing(seen, rows):
     for a in CFG.get("trashnothing", []):
         pg = get(f"https://trashnothing.com/beta/browse?latitude={a['lat']}&longitude={a['lon']}&radius={a['radius_m']}&types=offer")
@@ -219,7 +238,7 @@ def src_browser(seen, rows):
         rows.append((r["u"], r["t"], r.get("h", ""), lid, r["src"]))
 
 IMG = {}
-SOURCES = {"craigslist": src_craigslist, "cheap": src_cheap, "offerup": src_offerup, "trashnothing": src_trashnothing, "signed_in_sites": src_browser}
+SOURCES = {"craigslist": src_craigslist, "cheap": src_cheap, "offerup": src_offerup, "trashnothing": src_trashnothing, "freecycle": src_freecycle, "signed_in_sites": src_browser}
 
 def live_rows(status):
     rows, seen = [], set(); status["sources"] = {}
@@ -403,6 +422,7 @@ def main():
         else:
             g = (area_geo(url.replace("https://", ""), hood, lid) if src == "cl" else None) or geo_text(hood, lid)
             if not g and src == "nd": g = geo_text(CFG.get("home_area", "lakeland"), lid)
+            if not g and src == "fc": g = geo_text(hood.split(",")[-1], lid)
             if not g: continue
             it.update(la=g[0], lo=g[1], px="area")
         if IMG.get(lid): it["img"] = IMG[lid]
@@ -424,7 +444,7 @@ def main():
     status["dropped_not_free"] = dropped["notfree"]
     status["desc_checked"] = sum(1 for i in items if i.get("src") == "ou" and i["id"] in nfchk)
     status["by_price"] = {"free": sum(1 for i in items if not i.get("p")), "cheap": sum(1 for i in items if i.get("p"))}
-    status["by_source"] = {k: sum(1 for i in items if i.get("src") == k) for k in ("cl", "ou", "tn", "fb", "nd")}
+    status["by_source"] = {k: sum(1 for i in items if i.get("src") == k) for k in ("cl", "ou", "tn", "fb", "nd", "fc")}
     json.dump({"scanned": NOW, "count": len(items), "prices": PRICES, "items": items}, open("listings.json", "w"), separators=(",", ":"))
     status["count"] = len(items); json.dump(status, open("status.json", "w"))
     print("wrote", len(items), "items;", lookups, "detail lookups")
