@@ -249,8 +249,119 @@ def src_browser(seen, rows):
         if ps: BPOSTED[lid] = ps
         rows.append((r["u"], r["t"], r.get("h", ""), lid, r["src"]))
 
+def _au_close(txt):
+    return (txt or "")[5:16].replace("T", " ")
+
+def src_auctions(seen, rows):
+    """Local auction lots: ShopGoodwill local-pickup (Florida Goodwills) and Public Surplus (Florida agencies). Price = current bid."""
+    mx = CFG.get("auction_max", CFG.get("cheap_max", 150))
+    gw = CFG.get("auction_gw_sellers", {})   # seller id -> pickup city (found from each seller's own listing pages)
+    n = 0
+    for sid, place in gw.items():
+        for pgno in (1, 2, 3):
+            if n >= 150: break
+            body = {"isSize": False, "isWeddingCatagory": "false", "isMultipleCategories": "false", "isFromHeaderMenuTab": False, "layout": "", "isFromHomePage": False,
+                    "searchText": "", "selectedGroup": "", "selectedCategoryIds": "", "selectedSellerIds": str(sid), "lowPrice": "0", "highPrice": str(mx), "searchBuyNowOnly": "",
+                    "searchPickupOnly": "true", "searchNoPickupOnly": "false", "searchOneCentShippingOnly": "false", "searchDescriptions": "false", "searchClosedAuctions": "false",
+                    "closedAuctionEndingDate": "1/1/2026", "closedAuctionDaysBack": "7", "searchCanadaShipping": "false", "searchInternationalShippingOnly": "false", "sortColumn": "1",
+                    "page": str(pgno), "pageSize": "50", "sortDescending": "false", "savedSearchId": 0, "useBuyerPrefs": "true", "searchUSOnlyShipping": "false",
+                    "categoryLevelNo": "1", "categoryLevel": 1, "categoryId": 0, "partNumber": "", "catIds": ""}
+            try:
+                rq = urllib.request.Request("https://buyerapi.shopgoodwill.com/api/Search/ItemListing", data=json.dumps(body).encode(), headers={"User-Agent": UA, "Content-Type": "application/json"})
+                its = json.loads(urllib.request.urlopen(rq, timeout=40).read())["searchResults"]["items"]
+            except Exception: break
+            for x in its:
+                lid = "au-gw-%s" % x["itemId"]
+                if lid in seen or n >= 150: continue
+                seen.add(lid); n += 1
+                pr = int(round(x.get("currentPrice") or x.get("minimumBid") or 1)) or 1
+                PRICE[lid] = pr
+                im = (x.get("imageURL") or "").replace("\\", "/")
+                if im: IMG[lid] = im
+                rows.append(("https://shopgoodwill.com/item/%s" % x["itemId"], "%s (auction, closes %s)" % (x["title"].strip(), _au_close(x.get("endTime"))), place + ", FL", lid, "au"))
+            time.sleep(2)
+            if len(its) < 50: break
+    # Public Surplus: the Florida list gives price and time left; the pickup city is on each lot page, so only promising lots (right price, sellable kind) are opened (max 40 requests)
+    reqs = 0; cand = []
+    for q in CFG.get("auction_ps_queries", []):
+        if reqs >= 12: break
+        try: pg = get("https://www.publicsurplus.com/sms/browse/search?posting=y&keyWord=%s&catId=-1&state=FL&sortBy=closing" % urllib.parse.quote(q)); reqs += 1
+        except Exception: continue
+        for aid, r in re.findall(r'<tr id="(\d+)searchList">(.*?)</tr>', pg, re.S):
+            tds = [re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", t))).strip() for t in re.findall(r"<td[^>]*>(.*?)</td>", r, re.S)]
+            if len(tds) < 6: continue
+            pm = re.search(r"\$([\d,]+(?:\.\d+)?)", tds[-1])
+            if not pm: continue
+            pr = float(pm.group(1).replace(",", ""))
+            lid = "au-ps-" + aid
+            if lid in seen or not 1 <= pr <= mx or classify(tds[1], int(pr))[0] == "skip": continue
+            cand.append((aid, tds[1], int(round(pr)), tds[4].split(" updateTimeLeft")[0]))
+        time.sleep(2)
+    for aid, title, pr, left in cand:
+        if reqs >= 40: break
+        lid = "au-ps-" + aid
+        if lid in seen: continue
+        try: lp = get("https://www.publicsurplus.com/sms/auction/view?auc=" + aid); reqs += 1
+        except Exception: continue
+        time.sleep(2)
+        m = re.search(r"Pick-up Location(.*?)Auction Contact", re.sub(r"\s+", " ", html.unescape(re.sub(r"<[^>]+>", " ", lp))), re.S)
+        loc = m.group(1) if m else ""
+        cm = re.findall(r"([A-Za-z .'-]+),\s*FL\s*\d{5}", loc)
+        place = (cm[-1].strip() + ", FL") if cm else ""
+        if not place or not geo_text(place, lid): continue
+        seen.add(lid); PRICE[lid] = pr
+        rows.append(("https://www.publicsurplus.com/sms/auction/view?auc=" + aid, "%s (auction, %s left)" % (title.strip(), left), place, lid, "au"))
+
+SALE_TIP = "Last afternoon of a sale is when leftovers go free or half price; ask politely before taking anything and never take from a property without the host's say-so."
+def sales_events(max_events=60):
+    """Upcoming estate sales (estatesales.net) and yard sales (yardsalesearch.com) in the scan areas, next 7 days, merged into events.json as kind 'sale'."""
+    today = _dt.date.today(); horizon = today + _dt.timedelta(days=7); evs, reqs = [], 0
+    def keep(sid, title, st, en, city, src):
+        if en < today or st > horizon: return
+        g = geo_text(city, sid)
+        if not g: return
+        import math
+        def _mi(a, b, c, d): return 3959 * 2 * math.asin(math.sqrt(math.sin(math.radians(c - a) / 2) ** 2 + math.cos(math.radians(a)) * math.cos(math.radians(c)) * math.sin(math.radians(d - b) / 2) ** 2))
+        if not any(_mi(g[0], g[1], x["lat"], x["lon"]) <= x["miles"] + 10 for x in CFG["scans"]): return
+        evs.append({"id": sid, "kind": "sale", "title": title[:90], "start": st.isoformat(), "end": en.isoformat(), "la": g[0], "lo": g[1], "area": city, "tip": SALE_TIP, "src": src})
+    for pth in CFG.get("estate_pages", ["Tampa-St-Petersburg", "Lakeland", "Sarasota-Bradenton"]):
+        try: pg = get("https://www.estatesales.net/FL/" + pth); reqs += 1
+        except Exception: continue
+        for t in re.findall(r'<script[^>]*type="application/ld\+json"[^>]*>(.*?)</script>', pg, re.S):
+            try: d = json.loads(t)
+            except Exception: continue
+            if not isinstance(d, dict) or d.get("@type") != "SaleEvent": continue
+            try:
+                a = d["location"]["address"]; st = _dt.date.fromisoformat(d["startDate"][:10]); en = _dt.date.fromisoformat((d.get("endDate") or d["startDate"])[:10])
+                keep("es-" + d["url"].rstrip("/").split("/")[-1], "Estate sale: " + html.unescape(d["name"]), st, en, a.get("addressLocality", "") + ", FL", d["url"].replace(" ", "-"))
+            except Exception: continue
+        time.sleep(2)
+    for z in CFG.get("yardsale_zips", ["33801", "33619", "34205"]):
+        try: pg = get("https://www.yardsalesearch.com/garage-sales.html?week=0&zip=" + z); reqs += 1
+        except Exception: continue
+        txt = re.sub(r"\s+", " ", html.unescape(re.sub(r"<script.*?</script>|<style.*?</style>|<[^>]+>", " ", pg, flags=re.S)))
+        for m in re.finditer(r"Where:\s*(.*?)\s*When:\s*\w+, (\w+ \d+, \d{4})(?: - \w+, (\w+ \d+, \d{4}))?\s*Details:\s*(.{0,80})", txt):
+            try:
+                wh, a, b, det = m.groups(); st = _dt.datetime.strptime(a, "%b %d, %Y").date()
+                en = _dt.datetime.strptime(b, "%b %d, %Y").date() if b else st
+                cm = re.findall(r"([A-Za-z .'-]+?)\s*,\s*FL\b", wh); city = (cm[-1].strip() if cm else "") + ", FL"
+                keep("ys-" + hashlib.md5((wh + a).encode()).hexdigest()[:10], "Yard sale, %s: %s" % (city[:-4], re.split(r"…|Read", det)[0].strip()[:50]), st, en, city, "https://www.yardsalesearch.com/garage-sales.html?week=0&zip=" + z)
+            except Exception: continue
+        time.sleep(2)
+    seen_id = set(); out = []
+    for e in sorted(evs, key=lambda e: e["start"]):
+        if e["id"] in seen_id: continue
+        seen_id.add(e["id"]); out.append(e)
+    out = out[:max_events]
+    try:
+        cur = json.load(open("events.json", encoding="utf-8")) if os.path.exists("events.json") else {"events": [], "tips": []}
+        cur["events"] = [e for e in cur.get("events", []) if e.get("kind") != "sale"] + out
+        json.dump(cur, open("events.json", "w", encoding="utf-8"))
+    except Exception: pass
+    return len(out)
+
 IMG = {}
-SOURCES = {"craigslist": src_craigslist, "cheap": src_cheap, "offerup": src_offerup, "trashnothing": src_trashnothing, "freecycle": src_freecycle, "signed_in_sites": src_browser}
+SOURCES = {"craigslist": src_craigslist, "cheap": src_cheap, "offerup": src_offerup, "trashnothing": src_trashnothing, "freecycle": src_freecycle, "signed_in_sites": src_browser, "auctions": src_auctions}
 
 def live_rows(status):
     rows, seen = [], set(); status["sources"] = {}
@@ -456,7 +567,9 @@ def main():
     status["dropped_not_free"] = dropped["notfree"]
     status["desc_checked"] = sum(1 for i in items if i.get("src") == "ou" and i["id"] in nfchk)
     status["by_price"] = {"free": sum(1 for i in items if not i.get("p")), "cheap": sum(1 for i in items if i.get("p"))}
-    status["by_source"] = {k: sum(1 for i in items if i.get("src") == k) for k in ("cl", "ou", "tn", "fb", "nd", "fc")}
+    status["by_source"] = {k: sum(1 for i in items if i.get("src") == k) for k in ("cl", "ou", "tn", "fb", "nd", "fc", "au")}
+    try: status["sale_events"] = sales_events() if not seed else 0
+    except Exception as e: status["sale_events"] = "failed: " + str(e)[:80]
     json.dump({"scanned": NOW, "count": len(items), "prices": PRICES, "items": items}, open("listings.json", "w"), separators=(",", ":"))
     status["count"] = len(items); json.dump(status, open("status.json", "w"))
     print("wrote", len(items), "items;", lookups, "detail lookups")
