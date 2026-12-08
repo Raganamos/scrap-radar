@@ -52,9 +52,12 @@ NOTFREE = r"\b(o\.?b\.?o|best offer|make (me |us )?(an? )?offer|send (me )?(an? 
 
 NOTFREE2 = r"\$\s?0\b|\d\s?\$|\$\$|\bfor sell\b|\bvendo\b|\ben (v|b)enta\b|se vende|\bventa\b|\boferta\b|want to buy|\bwtb\b|\biso\b|in search of|looking for (?!(a )?(new|good|forever|loving) home)|can anyone help|will pick up|some price|\bscam\b|wireless event|iphone event|cricket wireless|metro ?pcs|boost mobile"
 SALE_EVENT = r"(yard|garage|moving|estate|community|rummage|tag) sale|blow.?out|clear-?out sale|quick sale"
-def classify(title):
+NOTDEAL = r"we buy|cash for|financing|free (estimate|quote|delivery|install\w*)|removal|\bservices?\b|tattoos?|estimados?|presupuesto|diagnostic|re-?pair|want to buy|\bwtb\b|\biso\b|in search of|looking for|for rent|rental|\blease\b|layaway|wholesale|\bdealer\b|in stock|brand new|down payment|per month|\bdeposit\b|\beach\b|\bper\b|starting at|and up\b"
+def classify(title, price=0):
     t = title.lower()
-    if re.search(NOTFREE, t) or re.search(NOTFREE2, t): return ("skip", 0)
+    if price:   # a priced listing may say "obo" or "for sale"; drop only dealer, service, rental and per-piece ads
+        if re.search(NOTDEAL, t): return ("skip", 0)
+    elif re.search(NOTFREE, t) or re.search(NOTFREE2, t): return ("skip", 0)
     if re.search(SALE_EVENT, t) and not re.search(r"\bfree\b|left ?over|curb|gratis", t): return ("skip", 0)
     if re.search(SKIP, t) and not re.search(r"scrap|cages|metal", t): return ("skip", 0)
     for cat, sc, rx in RULES:
@@ -142,7 +145,7 @@ def src_cheap(seen, rows):
             try: pr = float(x.get("price") or 0)
             except ValueError: continue
             lid = "ou-" + str(x.get("listingId", ""))
-            if not x.get("listingId") or not 1 <= pr <= mx or lid in seen: continue
+            if not x.get("listingId") or not 1 <= pr <= mx or lid in seen or x.get("vehicleMiles"): continue
             seen.add(lid); PRICE[lid] = int(round(pr))
             IMG[lid] = ((x.get("image") or {}).get("url") or "")
             rows.append(("https://offerup.com/item/detail/" + x["listingId"], (x.get("title") or "").strip(), x.get("locationName") or "", lid, "ou"))
@@ -369,7 +372,7 @@ def main():
     try: nfchk = json.load(open("ou_check.json")) if os.path.exists("ou_check.json") else {}
     except Exception: nfchk = {}
     for url, title, hood, lid, src in rows:
-        cat, score = classify(title)
+        cat, score = classify(title, PRICE.get(lid, 0))
         if cat == "skip": continue
         if (nfchk.get(lid) or {}).get("nf"): dropped["notfree"] += 1; continue   # description says it is for sale, trade or gone
         k = kind(title, flood.get(norm(title), 0))
@@ -409,6 +412,10 @@ def main():
     live_ids = {r[3] for r in rows}
     json.dump({k: v for k, v in exact.items() if k in live_ids or seed}, open("exact.json", "w"), indent=0)
     status["estimated_this_run"] = add_values(items, seed)
+    # a priced listing stays only when the cautious value (scrap, or as-is resale) clearly beats the asking price
+    mult, minp, n0 = CFG.get("deal_min_multiple", 2.5), CFG.get("deal_min_profit", 40), len(items)
+    items = [i for i in items if not i.get("p") or (i.get("v") and i["v"]["best"] >= mult * i["p"] and i["v"]["best"] - i["p"] >= minp)]
+    status["dropped_weak_deals"] = n0 - len(items)
     if AI_NOTE: status["ai_note"] = AI_NOTE["note"]
     status["ai_backlog"] = sum(1 for i in items if i["s"] >= 3 and (i.get("v") or {}).get("by") != "ai")
     try: status["signed_in"] = json.load(open("browser_rows.json", encoding="utf-8")).get("status", {})
